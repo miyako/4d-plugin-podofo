@@ -678,13 +678,11 @@ static bool process_combobox(CUTF8String& type,
     
     if(type.find((const uint8_t *)"comboBox") != CUTF8String::npos) {
         
-        bool didUpdate = false;
-
 		auto it = fields.find(fieldName);
         if (it != end(fields)) {
             PdfField field = it->second;
             EPdfField fieldType = field.GetType();
-            if(fieldType == ePdfField_PushButton) {
+            if(fieldType == ePdfField_ComboBox) {
                 try{
                     PdfComboBox listField(field);
                     PdfAnnotation *annotation = listField.GetWidgetAnnotation();
@@ -729,13 +727,11 @@ static bool process_listbox(CUTF8String& type,
     
     if(type.find((const uint8_t *)"listBox") != CUTF8String::npos) {
         
-        bool didUpdate = false;
-
 		auto it = fields.find(fieldName);
         if (it != end(fields)) {
             PdfField field = it->second;
             EPdfField fieldType = field.GetType();
-            if(fieldType == ePdfField_PushButton) {
+            if(fieldType == ePdfField_ListBox) {
                 try{
                     PdfListBox listField(field);
                     PdfAnnotation *annotation = listField.GetWidgetAnnotation();

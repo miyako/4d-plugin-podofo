@@ -2756,8 +2756,14 @@ static void set_list_field_properties(PdfListField *listField, PA_ObjectRef fiel
     
     if(ob_is_defined(fieldObj, L"currentItem")) {
         int currentItem = ob_get_n(fieldObj, L"currentItem");
-        if(listField->GetItemCount() > currentItem) {
+        if((currentItem >= 0) && (listField->GetItemCount() > currentItem)) {
             listField->SetSelectedItem(currentItem);
+            /* SetSelectedItem only writes /V; keep /I in sync, otherwise it still
+               points at the previously selected index and viewers that rebuild the
+               appearance from /I show the wrong item. */
+            PdfArray indices;
+            indices.push_back(PdfObject(static_cast<pdf_int64>(currentItem)));
+            listField->GetFieldObject()->GetDictionary().AddKey(PdfName("I"), indices);
         }
     }
     

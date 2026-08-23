@@ -2671,8 +2671,11 @@ static void set_text_properties(PdfAnnotation *annotation, PA_ObjectRef fieldObj
         PdfDictionary fonts;
         fonts.AddKey(font->GetIdentifier().GetName(), font->GetObject()->Reference());
         resources.AddKey(PdfName("Fonts"), fonts);
-        annotation->GetObject()->GetDictionary().AddKey(PdfName("DA"), PdfString(oss.str()));
-        annotation->GetObject()->GetDictionary().AddKey(PdfName("DR"), resources);
+        PdfDictionary& dictionary = annotation->GetObject()->GetDictionary();
+        if(!dictionary.HasKey(PdfName("DA"))) {
+            dictionary.AddKey(PdfName("DA"), PdfString(oss.str()));
+            dictionary.AddKey(PdfName("DR"), resources);
+        }
     }
 
 }

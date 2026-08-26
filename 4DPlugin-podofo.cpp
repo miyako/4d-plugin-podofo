@@ -137,6 +137,54 @@ static PA_Picture ob_get_p(PA_ObjectRef obj, const wchar_t *_key) {
     return p;
 }
 
+/*
+ 4DPlugin-JSON.h (shared across sibling plugins) declares ob_get_a as the
+ string-property getter, not ob_get_s -- this file's own call sites (25 of
+ them) were written against the name ob_get_s, which the shared header has
+ never declared or defined on any platform. Rather than rename every call
+ site, or edit the shared header/impl that other plugins also compile
+ against, add a same-signature local wrapper here, the same way ob_get_p
+ above is a purely local helper because the shared header has no picture
+ getter either.
+ */
+static bool ob_get_s(PA_ObjectRef obj, const wchar_t *_key, CUTF8String *value) {
+    return ob_get_a(obj, _key, value);
+}
+
+/*
+ ob_get_o (read a nested Object-valued property) has no equivalent anywhere
+ in 4DPlugin-JSON.h/.cpp either -- only the setter ob_set_o exists there.
+ Implemented locally, mirroring the exact property-lookup idiom used by
+ ob_get_p above and by ob_get_c in 4DPlugin-JSON.cpp (PA_HasObjectProperty /
+ PA_GetObjectProperty / PA_GetVariableKind), and the exact
+ PA_GetVariableKind(v) == eVK_Object / PA_GetObjectVariable(v) pair already
+ used a few lines below in getObjectInCollection() for pulling a PA_ObjectRef
+ out of a PA_Variable -- so every API call here is already proven to compile
+ and behave correctly elsewhere in this same file.
+ */
+static PA_ObjectRef ob_get_o(PA_ObjectRef obj, const wchar_t *_key) {
+
+    PA_ObjectRef o = NULL;
+
+    if(obj)
+    {
+        CUTF16String ukey;
+        json_wconv(_key, &ukey);
+        PA_Unistring key = PA_CreateUnistring((PA_Unichar *)ukey.c_str());
+
+        if(PA_HasObjectProperty(obj, &key))
+        {
+            PA_Variable v = PA_GetObjectProperty(obj, &key);
+            if(PA_GetVariableKind(v) == eVK_Object)
+            {
+                o = PA_GetObjectVariable(v);
+            }
+        }
+    }
+
+    return o;
+}
+
 static bool ob_is_0(PA_ObjectRef obj, const wchar_t *_key) {
     
     bool is_null = false;

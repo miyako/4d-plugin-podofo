@@ -82,5 +82,15 @@ static void get_rect(PA_ObjectRef annotationObj, double pageHeight, double *x, d
 static void set_annotation_properties(PdfAnnotation *annotation, PA_ObjectRef annotationObj);
 static void set_text_properties(PdfAnnotation *annotation, PA_ObjectRef fieldObj, const PdfString &textValue, PdfDocument *document);
 static void set_properties(PdfField *field, PA_ObjectRef fieldObj, PdfDocument *document);
+/*
+ 4DPlugin-JSON.h/.cpp (shared across sibling plugins) never declared/defined
+ ob_get_s or ob_get_o on any platform -- this plugin's own .cpp implements
+ both locally (see the "#pragma mark ob" section) but calls ob_get_s from
+ convert_to_pdf_unit(), which is defined earlier in the .cpp than that
+ implementation. Forward-declared here, matching the existing convention
+ for this file's other local static helpers above.
+ */
+static bool ob_get_s(PA_ObjectRef obj, const wchar_t *_key, CUTF8String *value);
+static PA_ObjectRef ob_get_o(PA_ObjectRef obj, const wchar_t *_key);
 
 #endif /* PLUGIN_PODOFO_H */

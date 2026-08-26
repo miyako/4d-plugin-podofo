@@ -76,9 +76,12 @@ static void convert_to_platform_path(CUTF8String *path) {
             NSString *s = [[NSString alloc]initWithUTF8String:(const char *)path->c_str()];
             NSURL *u = (NSURL *)CFURLCreateWithFileSystemPath(kCFAllocatorDefault, (CFStringRef)s, kCFURLHFSPathStyle, false);
             if(u) {
+                // CFURLCopyFileSystemPath follows the CF "Copy" ownership rule: the
+                // caller owns the returned object and must release it.
                 NSString *p = (NSString *)CFURLCopyFileSystemPath((CFURLRef)u, kCFURLPOSIXPathStyle);
                 [u release];
                 *path = CUTF8String((const uint8_t *)[p UTF8String]);
+                [p release];
             }
             [s release];
         }
@@ -1468,13 +1471,22 @@ void podofo_sign_document(PA_PluginParameters params) {
         pdf_int32 min_signature_size = get_signature_objects(param,
                                                              &cert, &key, &bio_cert, &bio_key);
 
-        if(bio_key) {
+        // NOTE: bio_cert/bio_key are only set when cert/key are supplied as inline
+        // PEM strings (the "cert"/"key" params); when loaded from certFile/keyFile,
+        // cert/key are populated directly and bio_cert/bio_key legitimately stay NULL.
+        // Gating on bio_cert/bio_key here would skip signing entirely - and leak cert/key -
+        // whenever certFile/keyFile is used, so gate on cert/key only.
+        // BIO_free(NULL)/X509_free(NULL)/EVP_PKEY_free(NULL) are all safe no-ops.
+        {
             if(key) {
-                if(bio_cert) {
+                {
                     if(cert) {
                         
                         PdfSignatureField *pSignField = NULL;
                         PdfAnnotation *pTemporaryAnnot = NULL; // for existing signature fields
+                        // declared here (rather than inside the try block) so it stays in
+                        // scope for cleanup after catch(), see note near its delete below
+                        PdfOutputDevice *outputDevice = NULL;
                         
                         try
                         {
@@ -1528,7 +1540,6 @@ void podofo_sign_document(PA_PluginParameters params) {
                                 PdfOutputDevice outputDeviceForBuffer(&outputbuffer);
                                 PdfSignOutputDevice signerForBuffer( &outputDeviceForBuffer );
                                 
-                                PdfOutputDevice *outputDevice = NULL;
                                 if(!inMem) {
                                     outputDevice = new PdfOutputDevice(outputfile ? outputfile : inputfile, outputfile != NULL );
                                 }
@@ -1755,9 +1766,6 @@ void podofo_sign_document(PA_PluginParameters params) {
                                     ob_set_p(returnValue, L"out", pdf_out);
                                 }
                                 
-                                if(outputDevice)
-                                    delete outputDevice;
-
                             }
                             
                         }catch( PdfError & e )
@@ -1768,6 +1776,12 @@ void podofo_sign_document(PA_PluginParameters params) {
                             
                             e.PrintErrorMsg();
                         }
+                        
+                        // deleted here (rather than only at the end of the try block) so a
+                        // PdfError thrown mid-signing does not leak the PdfOutputDevice and,
+                        // for the file-output case, leave its underlying file handle open.
+                        if(outputDevice)
+                            delete outputDevice;
                         
                         if(pSignField)
                             delete pSignField;

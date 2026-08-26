@@ -7,3 +7,4 @@ podofo/.vs/*
 podofo/test/Plugins/podofo.bundle/Contents/Windows64/podofo.exp
 podofo/test/Plugins/podofo.bundle/Contents/Windows64/podofo.lib
 podofo/test/Plugins/podofo.bundle/Contents/Windows64/podofo.lib
+build/*

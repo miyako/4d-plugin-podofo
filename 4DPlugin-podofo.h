@@ -11,6 +11,29 @@
 #ifndef PLUGIN_PODOFO_H
 #define PLUGIN_PODOFO_H
 
+/*
+ Must come before any other include (4DPluginAPI.h, OpenSSL, PoDoFo, etc.).
+ If anything pulled in below ends up including <windows.h> without
+ WIN32_LEAN_AND_MEAN, it transitively drags in the legacy <winsock.h>. If
+ <winsock2.h>/<ws2tcpip.h> then also gets included later in this same
+ translation unit, MSVC sees the same structs (sockaddr, fd_set, timeval...)
+ and functions (bind, connect, recv...) declared twice with different
+ linkage - a wall of C2011/C2375/C2143 errors, capped by
+ "C1003: error count exceeds 100; stopping compilation".
+ Including <winsock2.h> first works around this: its own include guard
+ (_WINSOCKAPI_) is defined specifically to make a later #include <winsock.h>
+ a no-op, regardless of what pulls it in afterward.
+ Unverified against a real Windows/MSVC compile - confirm via CI before
+ relying on it.
+ */
+#if defined(_WIN32) || defined(_WIN64)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
+
 #include "4DPluginAPI.h"
 
 #include <cstdlib>

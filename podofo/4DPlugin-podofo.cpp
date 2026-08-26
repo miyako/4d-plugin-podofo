@@ -678,13 +678,11 @@ static bool process_combobox(CUTF8String& type,
     
     if(type.find((const uint8_t *)"comboBox") != CUTF8String::npos) {
         
-        bool didUpdate = false;
-
 		auto it = fields.find(fieldName);
         if (it != end(fields)) {
             PdfField field = it->second;
             EPdfField fieldType = field.GetType();
-            if(fieldType == ePdfField_PushButton) {
+            if(fieldType == ePdfField_ComboBox) {
                 try{
                     PdfComboBox listField(field);
                     PdfAnnotation *annotation = listField.GetWidgetAnnotation();
@@ -729,13 +727,11 @@ static bool process_listbox(CUTF8String& type,
     
     if(type.find((const uint8_t *)"listBox") != CUTF8String::npos) {
         
-        bool didUpdate = false;
-
 		auto it = fields.find(fieldName);
         if (it != end(fields)) {
             PdfField field = it->second;
             EPdfField fieldType = field.GetType();
-            if(fieldType == ePdfField_PushButton) {
+            if(fieldType == ePdfField_ListBox) {
                 try{
                     PdfListBox listField(field);
                     PdfAnnotation *annotation = listField.GetWidgetAnnotation();
@@ -2675,8 +2671,11 @@ static void set_text_properties(PdfAnnotation *annotation, PA_ObjectRef fieldObj
         PdfDictionary fonts;
         fonts.AddKey(font->GetIdentifier().GetName(), font->GetObject()->Reference());
         resources.AddKey(PdfName("Fonts"), fonts);
-        annotation->GetObject()->GetDictionary().AddKey(PdfName("DA"), PdfString(oss.str()));
-        annotation->GetObject()->GetDictionary().AddKey(PdfName("DR"), resources);
+        PdfDictionary& dictionary = annotation->GetObject()->GetDictionary();
+        if(!dictionary.HasKey(PdfName("DA"))) {
+            dictionary.AddKey(PdfName("DA"), PdfString(oss.str()));
+            dictionary.AddKey(PdfName("DR"), resources);
+        }
     }
 
 }
@@ -2757,8 +2756,14 @@ static void set_list_field_properties(PdfListField *listField, PA_ObjectRef fiel
     
     if(ob_is_defined(fieldObj, L"currentItem")) {
         int currentItem = ob_get_n(fieldObj, L"currentItem");
-        if(listField->GetItemCount() > currentItem) {
+        if((currentItem >= 0) && (listField->GetItemCount() > currentItem)) {
             listField->SetSelectedItem(currentItem);
+            /* SetSelectedItem only writes /V; keep /I in sync, otherwise it still
+               points at the previously selected index and viewers that rebuild the
+               appearance from /I show the wrong item. */
+            PdfArray indices;
+            indices.push_back(PdfObject(static_cast<pdf_int64>(currentItem)));
+            listField->GetFieldObject()->GetDictionary().AddKey(PdfName("I"), indices);
         }
     }
     
